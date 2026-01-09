@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2026 麻將戰績紀錄</title>
+    <!-- 引入外部資源：Tailwind CSS 與 Google Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f8fafc; 
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-light: #64748b;
+            --accent-gray: #334155;
+            --border-color: #e2e8f0; 
+            --win-color: #10b981;
+            --loss-color: #ef4444;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .rounded-font { font-family: 'ZCOOL KuaiLe', cursive; }
+
+        .main-container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 24px 20px 120px 20px; 
+        }
+
+        .year-badge {
+            font-size: 72px;
+            color: #cbd5e1;
+            line-height: 0.8;
+            margin-bottom: 8px; 
+            letter-spacing: -2px;
+            font-weight: 900;
+        }
+
+        /* 統計卡片網格 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .stats-box {
+            background: var(--card-bg);
+            border-radius: 28px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 110px;
+            border: 1px solid var(--border-color); 
+        }
+
+        .stats-label { font-size: 13px; font-weight: 700; color: var(--text-light); z-index: 1; margin-bottom: 4px; }
+        .stats-value { font-size: 26px; font-weight: 900; color: var(--text-main); z-index: 1; letter-spacing: -0.5px; }
+        
+        /* 背景裝飾圖標 */
+        .stats-icon {
+            position: absolute; 
+            right: -10px; 
+            bottom: -15px; 
+            width: 100px; 
+            height: 100px;
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            transform: rotate(-12deg);
+            opacity: 0.1; 
+            font-size: 85px; 
+            user-select: none;
+            pointer-events: none;
+            filter: grayscale(0.3);
+            font-weight: normal;
+        }
+
+        /* 底部導覽列 */
+        .fab-dock {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            z-index: 200;
+        }
+
+        .fab {
+            width: 60px; height: 60px; border-radius: 30px; display: flex; align-items: center;
+            justify-content: center; font-size: 24px; cursor: pointer; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .fab-add { background-color: var(--accent-gray); color: white; box-shadow: 0 4px 12px rgba(51, 65, 85, 0.3); }
+        .fab-list { background-color: white; color: var(--accent-gray); border: 1px solid var(--border-color); }
+        .fab:active { transform: scale(0.9); }
+        
+        .fab.locked {
+            background-color: #e2e8f0 !important;
+            color: #cbd5e1 !important;
+            cursor: not-allowed;
+            box-shadow: none !important;
+            border: 1px solid #f1f5f9;
+        }
+
+        /* 全螢幕遮罩層 */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f8fafc; 
+            z-index: 150; display: none; flex-direction: column; padding: 20px; overflow-y: auto;
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .overlay.show { display: flex; }
+
+        /* 行事曆卡片 */
+        .calendar-card {
+            background: white; border-radius: 32px; padding: 24px 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+            width: 100%; max-width: 400px; margin: 0 auto 24px auto; border: 1px solid var(--border-color);
+        }
+        .day-cell {
+            aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; border-radius: 16px; font-size: 14px; transition: all 0.2s; position: relative;
+        }
+        .day-cell:active { background: #f1f5f9; transform: scale(0.9); }
+        .day-stat-label { font-size: 9px; font-weight: 900; margin-top: 2px; }
+        .day-stat-win { color: var(--win-color); }
+        .day-stat-loss { color: var(--loss-color); }
+
+        /* 歷史項目 */
+        .history-item {
+            background: white; border-radius: 24px; padding: 18px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid var(--border-color); transition: all 0.2s;
+        }
+
+        /* 彈窗 */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(6px); z-index: 300; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        .modal-content { 
+            background: white; border-radius: 36px; padding: 32px; width: 100%; max-width: 420px; 
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+        @keyframes modalPop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        input, select {
+            background-color: #f1f5f9; border: 1px solid transparent; border-radius: 18px;
+            height: 52px; width: 100%; margin-top: 6px; padding: 0 18px; font-size: 16px; font-weight: 600;
+            transition: all 0.2s; outline: none;
+        }
+
+        .modal-label {
+            font-size: 14.3px; 
+            font-weight: 900;
+            text-transform: uppercase;
+            margin-left: 4px;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* 將數調整器 */
+        .stepper-container {
+            display: flex; align-items: center; background-color: #f1f5f9; border-radius: 18px; height: 52px; margin-top: 6px; overflow: hidden;
+        }
+        .stepper-btn { width: 52px; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; font-weight: bold; background: #e2e8f0; }
+
+        .btn-action { 
+            background-color: var(--accent-gray); color: white; width: 100%; padding: 18px; 
+            border-radius: 22px; font-weight: 900; margin-top: 24px; font-size: 17px;
+        }
+        
+        .opponent-row { display: flex; gap: 8px; margin-top: 8px; }
+        .opponent-row input { flex: 1; height: 46px; text-align: center; font-size: 14px; border-radius: 14px; padding: 0 8px; }
+
+        /* ID 驗證區塊樣式 */
+        .id-lock-container {
+            display: flex;
+            align-items: center;
+            background: #f1f5f9;
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 4px 4px 4px 12px;
+            margin-top: 12px;
+            width: fit-content;
+            max-width: 200px;
+        }
+        .id-lock-input {
+            background: transparent;
+            height: 32px;
+            margin-top: 0;
+            padding: 0;
+            font-size: 12px;
+            width: 80px;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+        .id-lock-btn {
+            background: var(--accent-gray);
+            color: white;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 6px 12px;
+            border-radius: 16px;
+            cursor: pointer;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <header class="mb-10 mt-6 flex flex-col items-center">
+            <div class="year-badge rounded-font">2026</div>
+            <h1 class="text-3xl font-black text-center text-slate-800 tracking-tighter">麻將戰績紀錄</h1>
+            
+            <!-- 驗證區域 -->
+            <div id="idStatusArea" class="flex flex-col items-center">
+                <div id="idInputBlock" class="id-lock-container">
+                    <input type="password" id="accessIdInput" placeholder="輸入 ID" class="id-lock-input">
+                    <div onclick="verifyAccess()" class="id-lock-btn">驗證</div>
+                </div>
+                <div id="idVerifiedBlock" class="hidden mt-4 px-4 py-1.5 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-bold border border-emerald-100">
+                    已驗證：<span id="verifiedIdDisplay"></span>
+                </div>
+                <p id="idError" class="text-rose-400 text-[10px] font-bold mt-1 hidden">ID 錯誤</p>
+            </div>
+        </header>
+
+        <!-- 總覽數據 -->
+        <div class="stats-grid">
+            <div class="stats-box">
+                <div class="stats-label">淨收支</div>
+                <div id="netBalance" class="stats-value">0</div>
+                <div class="stats-icon">🀄</div>
+            </div>
+            <div class="stats-box">
+                <div class="stats-label">贏錢</div>
+                <div id="totalWin" class="stats-value">0</div>
+                <div class="stats-icon">🀅</div>
+            </div>
+            <div class="stats-box">
+                <div class="stats-label">輸錢</div>
+                <div id="totalLoss" class="stats-value">0</div>
+                <div class="stats-icon">🀆</div>
+            </div>
+            <div class="stats-box">
+                <div class="stats-label">總將數</div>
+                <div id="totalRounds" class="stats-value">0</div>
+                <div class="stats-icon">🀀</div>
+            </div>
+        </div>
+        
+        <!-- 最近戰報預覽 -->
+        <div id="recentPreview" class="mt-8">
+            <h3 class="text-sm font-black text-slate-400 mb-4 px-2 uppercase tracking-widest">最近戰報</h3>
+            <div id="previewList"></div>
+        </div>
+    </div>
+
+    <!-- 懸浮操作按鈕 -->
+    <div class="fab-dock" id="appFab">
+        <div id="btnList" class="fab fab-list locked" onclick="handleFabClick('historyOverlay')">📋</div>
+        <div id="btnAdd" class="fab fab-add locked" onclick="handleFabClick('todayModal')">+</div>
+    </div>
+
+    <!-- 歷史明細遮罩層 -->
+    <div id="historyOverlay" class="overlay">
+        <div class="flex justify-between items-center mb-6 mt-2">
+            <h2 class="text-2xl font-black text-slate-800">月度明細</h2>
+            <button onclick="toggleOverlay('historyOverlay')" class="w-10 h-10 flex items-center justify-center bg-slate-200 rounded-full text-xl">✕</button>
+        </div>
+        <div class="calendar-card">
+            <div class="flex justify-between items-center mb-6 px-2">
+                <button onclick="changeMonth(-1)" class="text-slate-300 p-2 text-xl hover:text-slate-800">❮</button>
+                <h2 id="monthDisplay" class="text-lg font-black text-slate-700">2026年 1月</h2>
+                <button onclick="changeMonth(1)" class="text-slate-300 p-2 text-xl hover:text-slate-800">❯</button>
+            </div>
+            <div class="grid grid-cols-7 text-center text-[10px] font-black text-slate-300 uppercase mb-4">
+                <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-2"></div>
+        </div>
+        <div id="historyList" class="max-w-md mx-auto w-full pb-32"></div>
+    </div>
+
+    <!-- 編輯/新增戰績彈窗 -->
+    <div id="editModal" class="modal" onclick="if(event.target==this) closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-black text-slate-800">記一筆戰績</h3>
+                <span id="deleteBtn" onclick="deleteEntry()" class="text-xs font-bold text-rose-400 cursor-pointer hidden hover:underline">刪除紀錄</span>
+            </div>
+            <div class="space-y-5">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="modal-label text-slate-400">日期</label>
+                        <input type="date" id="inputDate" onchange="loadExistingDataForDate(this.value)">
+                    </div>
+                    <div>
+                        <label class="modal-label text-slate-400">地點</label>
+                        <input type="text" id="location" placeholder="哪邊開打">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="modal-label text-slate-400">底 / 台</label>
+                        <select id="rate">
+                            <option value="30/10">30 / 10</option>
+                            <option value="50/20">50 / 20</option>
+                            <option value="100/20">100 / 20</option>
+                            <option value="100/30">100 / 30</option>
+                            <option value="200/50">200 / 50</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="modal-label text-slate-400">將數</label>
+                        <div class="stepper-container">
+                            <div class="stepper-btn" onclick="updateRounds(-1)">-</div>
+                            <div id="roundsDisplay" class="flex-1 text-center font-black">1</div>
+                            <div class="stepper-btn" onclick="updateRounds(1)">+</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="modal-label text-emerald-500">贏 (+)</label>
+                        <input type="number" id="winAmount" placeholder="0" class="text-emerald-600">
+                    </div>
+                    <div>
+                        <label class="modal-label text-rose-500">輸 (-)</label>
+                        <input type="number" id="lossAmount" placeholder="0" class="text-rose-600">
+                    </div>
+                </div>
+                <div>
+                    <label class="modal-label text-indigo-400">跟誰打</label>
+                    <div class="opponent-row">
+                        <input type="text" id="opp1" placeholder="例如：小明">
+                        <input type="text" id="opp2" placeholder="例如：小白">
+                        <input type="text" id="opp3" placeholder="例如：阿華">
+                    </div>
+                </div>
+                <button id="saveBtn" onclick="saveData()" class="btn-action shadow-lg">確認存檔</button>
+                <button onclick="closeModal()" class="w-full text-slate-400 text-xs font-bold uppercase py-2">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 腳本部分 -->
+    <script type="module">
+        // 匯入 Firebase 必要模組
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 安全性 ID
+        const ALLOWED_IDS = ["2026", "8888", "1234"]; 
+
+        // Firebase 配置 (會自動由環境注入)
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'mahjong-v2-embedded';
+
+        // 應用程式狀態管理
+        let currentUser = null;
+        let mahjongData = {};
+        let currentYear = 2026;
+        let currentMonth = new Date().getMonth();
+        let currentRounds = 1;
+        let verifiedId = "";
+        let isUnlocked = false;
+
+        // 初始化
+        window.onload = () => {
+            initAuth();
+            updateUI();
+        };
+
+        // 驗證邏輯
+        window.verifyAccess = () => {
+            const input = document.getElementById('accessIdInput').value;
+            if (ALLOWED_IDS.includes(input)) {
+                unlockSystem(input);
+            } else {
+                const err = document.getElementById('idError');
+                err.classList.remove('hidden');
+                setTimeout(() => err.classList.add('hidden'), 2000);
+            }
+        };
+
+        function unlockSystem(id) {
+            isUnlocked = true;
+            verifiedId = id;
+            document.getElementById('idInputBlock').classList.add('hidden');
+            document.getElementById('idVerifiedBlock').classList.remove('hidden');
+            document.getElementById('verifiedIdDisplay').innerText = id;
+            document.getElementById('btnList').classList.remove('locked');
+            document.getElementById('btnAdd').classList.remove('locked');
+            startSync(id);
+        }
+
+        // FAB 按鈕點擊處理
+        window.handleFabClick = (action) => {
+            if (!isUnlocked) {
+                const err = document.getElementById('idError');
+                err.innerText = "請先輸入正確 ID 才能操作";
+                err.classList.remove('hidden');
+                setTimeout(() => { err.classList.add('hidden'); err.innerText = "ID 錯誤"; }, 2000);
+                return;
+            }
+            if (action === 'historyOverlay') toggleOverlay('historyOverlay');
+            if (action === 'todayModal') openTodayModal();
+        };
+
+        // Firebase 驗證
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) { console.error("Auth Error:", err); }
+        };
+
+        onAuthStateChanged(auth, (user) => { if (user) currentUser = user; });
+
+        // 即時資料同步
+        function startSync(uid) {
+            const statsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'ledgers', uid);
+            onSnapshot(statsDocRef, (snapshot) => {
+                if (snapshot.exists()) mahjongData = snapshot.data().records || {};
+                updateUI();
+                // 如果月度明細開啟中，更新之
+                if (document.getElementById('historyOverlay').classList.contains('show')) {
+                    initCalendar(); renderHistory();
+                }
+            }, (err) => console.error("Sync Error:", err));
+        }
+
+        // 儲存至雲端
+        async function saveDataToCloud() {
+            if (!currentUser || !verifiedId) return false;
+            const statsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'ledgers', verifiedId);
+            try {
+                await setDoc(statsDocRef, { records: mahjongData }, { merge: true });
+                return true;
+            } catch (err) { return false; }
+        }
+
+        // UI 切換邏輯
+        window.toggleOverlay = (id) => {
+            const el = document.getElementById(id);
+            if (el.classList.contains('show')) {
+                el.classList.remove('show');
+                setTimeout(() => el.style.display = 'none', 300);
+            } else {
+                el.style.display = 'flex';
+                setTimeout(() => {
+                    el.classList.add('show');
+                    if (id === 'historyOverlay') { initCalendar(); renderHistory(); }
+                }, 10);
+            }
+        };
+
+        // 行事曆渲染
+        window.initCalendar = () => {
+            const grid = document.getElementById('calendarGrid');
+            const monthNames = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
+            document.getElementById('monthDisplay').innerText = `${currentYear}年 ${monthNames[currentMonth]}`;
+            grid.innerHTML = '';
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            
+            for (let i = 0; i < firstDay; i++) grid.innerHTML += `<div></div>`;
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const data = mahjongData[dateStr];
+                let statHtml = '';
+                if (data) {
+                    const net = (data.win || 0) - (data.loss || 0);
+                    statHtml = `<div class="day-stat-label ${net >= 0 ? 'day-stat-win' : 'day-stat-loss'}">${net >= 0 ? '+' : ''}${net}</div>`;
+                }
+                const cell = document.createElement('div');
+                cell.className = `day-cell ${data ? 'bg-slate-100 font-bold' : ''}`;
+                cell.onclick = () => isUnlocked ? openModal(dateStr) : null;
+                cell.innerHTML = `<span>${d}</span>${statHtml}`;
+                grid.appendChild(cell);
+            }
+        };
+
+        // 歷史列表渲染
+        window.renderHistory = () => {
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            const prefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+            const entries = Object.keys(mahjongData).filter(d => d.startsWith(prefix)).sort((a,b) => b.localeCompare(a));
+            
+            if (entries.length === 0) {
+                list.innerHTML = `<div class="py-12 text-center text-slate-300 font-bold uppercase tracking-widest text-xs">本月無戰鬥紀錄</div>`;
+                return;
+            }
+            entries.forEach(date => {
+                const item = mahjongData[date];
+                const net = (item.win || 0) - (item.loss || 0);
+                const div = document.createElement('div');
+                div.className = "history-item shadow-sm cursor-pointer";
+                div.onclick = () => isUnlocked ? openModal(date) : null;
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <div class="text-[10px] font-black text-slate-300 uppercase">${date}</div>
+                        <div class="font-black text-slate-700">${item.location || '戰場'}</div>
+                        <div class="text-[9px] text-slate-400 font-bold mt-1">${item.rate} · ${item.rounds} 將</div>
+                    </div>
+                    <div class="text-xl font-black ${net >= 0 ? 'text-emerald-500' : 'text-rose-500'}">
+                        ${net >= 0 ? '+' : ''}${net.toLocaleString()}
+                    </div>`;
+                list.appendChild(div);
+            });
+        };
+
+        window.changeMonth = (delta) => {
+            currentMonth += delta;
+            if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+            else if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+            initCalendar(); renderHistory();
+        };
+
+        window.updateRounds = (delta) => {
+            currentRounds = Math.max(1, currentRounds + delta);
+            document.getElementById('roundsDisplay').innerText = currentRounds;
+        };
+
+        window.openTodayModal = () => {
+            const today = new Date();
+            const d = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            openModal(d);
+        };
+
+        window.openModal = (date) => {
+            document.getElementById('inputDate').value = date;
+            document.getElementById('editModal').style.display = 'flex';
+            loadExistingDataForDate(date);
+        };
+
+        window.loadExistingDataForDate = (date) => {
+            const data = mahjongData[date];
+            const ids = ['location', 'winAmount', 'lossAmount', 'opp1', 'opp2', 'opp3'];
+            ids.forEach(id => document.getElementById(id).value = data ? (data[id] || '') : '');
+            document.getElementById('rate').value = data ? data.rate : '50/20';
+            currentRounds = data ? data.rounds : 1;
+            document.getElementById('roundsDisplay').innerText = currentRounds;
+            document.getElementById('deleteBtn').style.display = data ? 'block' : 'none';
+        };
+
+        window.closeModal = () => document.getElementById('editModal').style.display = 'none';
+
+        // 核心存檔邏輯
+        window.saveData = async () => {
+            const date = document.getElementById('inputDate').value;
+            if (!date) return;
+            mahjongData[date] = {
+                location: document.getElementById('location').value,
+                rate: document.getElementById('rate').value,
+                rounds: currentRounds,
+                win: parseInt(document.getElementById('winAmount').value) || 0,
+                loss: parseInt(document.getElementById('lossAmount').value) || 0,
+                opp1: document.getElementById('opp1').value,
+                opp2: document.getElementById('opp2').value,
+                opp3: document.getElementById('opp3').value
+            };
+            if (await saveDataToCloud()) { closeModal(); updateUI(); }
+        };
+
+        window.deleteEntry = async () => {
+            const date = document.getElementById('inputDate').value;
+            if (confirm(`確定要刪除 ${date} 的戰績嗎？`)) {
+                delete mahjongData[date];
+                if (await saveDataToCloud()) { closeModal(); updateUI(); }
+            }
+        };
+
+        // 更新首頁數據與最近戰報
+        function updateUI() {
+            let win = 0, loss = 0, rounds = 0;
+            const sortedEntries = Object.entries(mahjongData).sort((a,b) => b[0].localeCompare(a[0]));
+            
+            sortedEntries.forEach(([, item]) => {
+                win += (item.win || 0);
+                loss += (item.loss || 0);
+                rounds += (item.rounds || 0);
+            });
+
+            document.getElementById('totalWin').innerText = win.toLocaleString();
+            document.getElementById('totalLoss').innerText = loss.toLocaleString();
+            document.getElementById('totalRounds').innerText = rounds;
+            
+            const net = win - loss;
+            const netEl = document.getElementById('netBalance');
+            netEl.innerText = (net >= 0 ? '+' : '') + net.toLocaleString();
+            netEl.style.color = net > 0 ? "var(--win-color)" : (net < 0 ? "var(--loss-color)" : "var(--text-main)");
+
+            const preview = document.getElementById('previewList');
+            preview.innerHTML = '';
+            
+            sortedEntries.slice(0, 2).forEach(([date, item]) => {
+                const diff = (item.win || 0) - (item.loss || 0);
+                const opps = [item.opp1, item.opp2, item.opp3].filter(Boolean).join(', ');
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center bg-white p-5 rounded-2xl mb-4 border border-slate-100 shadow-sm cursor-pointer";
+                div.onclick = () => isUnlocked ? openModal(date) : null;
+                div.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl">🀄</div>
+                        <div>
+                            <div class="text-[12px] font-black text-slate-300 uppercase tracking-wide">${date}</div>
+                            <div class="text-base font-bold text-slate-600">${item.location || '戰場'}</div>
+                            ${opps ? `<div class="text-[10px] text-indigo-400 font-bold mt-0.5">跟誰打：${opps}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="text-lg font-black ${diff >= 0 ? 'text-emerald-500' : 'text-rose-500'}">
+                        ${diff >= 0 ? '+' : ''}${diff.toLocaleString()}
+                    </div>`;
+                preview.appendChild(div);
+            });
+
+            if (sortedEntries.length === 0) {
+                preview.innerHTML = `<div class="bg-white p-6 rounded-3xl text-center text-slate-300 text-[10px] font-bold border border-dashed border-slate-200 uppercase tracking-widest">無近期紀錄</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
